@@ -1,75 +1,41 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo_text.svg" width="320" alt="Nest Logo" /></a>
-</p>
+# nestjs-sp
 
-[travis-image]: https://api.travis-ci.org/nestjs/nest.svg?branch=master
-[travis-url]: https://travis-ci.org/nestjs/nest
-[linux-image]: https://img.shields.io/travis/nestjs/nest/master.svg?label=linux
-[linux-url]: https://travis-ci.org/nestjs/nest
-  
-  <p align="center">A progressive <a href="http://nodejs.org" target="blank">Node.js</a> framework for building efficient and scalable server-side applications, heavily inspired by <a href="https://angular.io" target="blank">Angular</a>.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore"><img src="https://img.shields.io/npm/dm/@nestjs/core.svg" alt="NPM Downloads" /></a>
-<a href="https://travis-ci.org/nestjs/nest"><img src="https://api.travis-ci.org/nestjs/nest.svg?branch=master" alt="Travis" /></a>
-<a href="https://travis-ci.org/nestjs/nest"><img src="https://img.shields.io/travis/nestjs/nest/master.svg?label=linux" alt="Linux" /></a>
-<a href="https://coveralls.io/github/nestjs/nest?branch=master"><img src="https://coveralls.io/repos/github/nestjs/nest/badge.svg?branch=master#5" alt="Coverage" /></a>
-<a href="https://gitter.im/nestjs/nestjs?utm_source=badge&utm_medium=badge&utm_campaign=pr-badge&utm_content=body_badge"><img src="https://badges.gitter.im/nestjs/nestjs.svg" alt="Gitter" /></a>
-<a href="https://opencollective.com/nest#backer"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec"><img src="https://img.shields.io/badge/Donate-PayPal-dc3d53.svg"/></a>
-  <a href="https://twitter.com/nestframework"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+Example NestJS service provider that uses Passport for SAML 2.0 single sign-on and logout with OpenAM.
 
-## Description
+## Quick start
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+With Node.js and npm installed, run these commands from the repository root.
 
-## Installation
-
-```bash
-$ npm install
+```sh
+npm ci
+npm start
 ```
 
-## Running the app
+Open [localhost:3000](http://localhost:3000/) for the login page or browse the routes in [Swagger UI](http://localhost:3000/api). Signing in requires a test OpenAM identity provider (IdP).
 
-```bash
-# development
-$ npm run start
+## Connect OpenAM
 
-# watch mode
-$ npm run start:dev
+1. Set `entryPoint` to the IdP's single sign-on URL and `logoutUrl` to its single logout URL. Use the HTTP-Redirect endpoints from your IdP's metadata in the [Passport SAML configuration](src/auth/passport-saml.conf.ts).
+2. In a copy of [saml-signed.xml](metadata/saml-signed.xml), change the service provider's `entityID` from `nestjs-sp-signed-0090` to `nestjs-sp-signed-0070` to match the app's default `issuer`. If you use [saml.xml](metadata/saml.xml), its `entityID` starts as `nestjs-sp-0001` and needs the same change.
+3. In OpenAM, import the edited XML as a remote service provider and add it to the same circle of trust as the hosted IdP. [AM federation guide](https://docs.pingidentity.com/pingam/7.2/saml2-guide/saml2-providers-and-cots.html)
 
-# production mode
-$ npm run start:prod
-```
+Both metadata templates include these local callbacks. The assertion consumer service URL must match `callbackUrl` in the app.
 
-## Test
+| Service | SAML binding | URL |
+| --- | --- | --- |
+| Assertion consumer service | HTTP-POST | `http://localhost:3000/auth/login/callback` |
+| Single logout service | HTTP-Redirect (GET) | `http://localhost:3000/auth/logout/callback` |
 
-```bash
-# unit tests
-$ npm run test
+The bundled private key in `cert/privatekey.pem` is a public test fixture. Its matching certificate is in `saml-signed.xml`. Use disposable test keys because the app logs the private key at startup.
 
-# e2e tests
-$ npm run test:e2e
+## Try the login flow
 
-# test coverage
-$ npm run test:cov
-```
+Restart the app with `npm start` after changing its SAML configuration.
 
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://kamilmysliwiec.com)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+1. Open [/auth/login](http://localhost:3000/auth/login) and sign in at OpenAM. Your browser posts OpenAM's SAML response to the login callback, where the app creates a Passport session.
+2. In the same browser, view the SAML profile for your session at [/auth/user](http://localhost:3000/auth/user).
+3. Start logout at [/auth/logout](http://localhost:3000/auth/logout). OpenAM redirects the browser to the logout callback, where Passport signs you out locally.
 
 ## License
 
-  Nest is [MIT licensed](LICENSE).
+[MIT License](LICENSE)
